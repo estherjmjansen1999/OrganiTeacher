@@ -1,0 +1,472 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>ORGANITEACHER</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700;800&family=Inter:wght@400;500;600&display=swap">
+<style>
+/* Layout: cabecera con resumen del día, pestañas (Horario, Tareas, Grupos) y un panel de trabajo a ancho completo. */
+:root {
+  --bg: #f4f5f2;
+  --surface: #ffffff;
+  --ink: #1d2433;
+  --muted: #5d6678;
+  --line: #dde1e8;
+  --accent: #0e7c66;
+  --accent-ink: #ffffff;
+  --warn: #b4402b;
+  --g1: #2f6fdb; --g2: #d9582b; --g3: #7a4fd1; --g4: #1e8e5a; --g5: #b8860f; --g6: #c43d7a;
+  --font-display: "Bricolage Grotesque", "Trebuchet MS", system-ui, sans-serif;
+  --font-body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #12161d; --surface: #1a2029; --ink: #e9edf3; --muted: #9aa5b8; --line: #2b3441;
+    --accent: #3fc2a3; --accent-ink: #0b1a16; --warn: #ff8a73;
+    --g1: #6f9bff; --g2: #ff8d63; --g3: #a98af0; --g4: #4fcf8f; --g5: #e3b341; --g6: #ef7db1;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #12161d; --surface: #1a2029; --ink: #e9edf3; --muted: #9aa5b8; --line: #2b3441;
+  --accent: #3fc2a3; --accent-ink: #0b1a16; --warn: #ff8a73;
+  --g1: #6f9bff; --g2: #ff8d63; --g3: #a98af0; --g4: #4fcf8f; --g5: #e3b341; --g6: #ef7db1;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 15px; line-height: 1.5;
+  padding-block: 20px 56px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+.wrap { max-width: 1040px; margin: 0 auto; display: grid; gap: 20px; }
+button, select, input { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+header { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 12px 24px; }
+.brand { font-family: var(--font-display); font-weight: 800; font-size: clamp(1.7rem, 5vw, 2.4rem); letter-spacing: -0.02em; line-height: 1; margin: 0; }
+.brand span { color: var(--accent); }
+.date { color: var(--muted); margin: 6px 0 0; }
+.date::first-letter { text-transform: uppercase; }
+
+.summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+.stat { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; min-width: 0; }
+.stat b { display: block; font-family: var(--font-display); font-size: 1.8rem; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.stat small { color: var(--muted); }
+.stat.alert b { color: var(--warn); }
+
+nav { display: flex; gap: 4px; border-bottom: 1px solid var(--line); overflow-x: auto; }
+nav a {
+  padding: 10px 16px; text-decoration: none; color: var(--muted); font-weight: 600;
+  border-bottom: 3px solid transparent; margin-bottom: -1px; white-space: nowrap;
+}
+nav a[aria-current="page"] { color: var(--ink); border-color: var(--accent); }
+
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 18px; min-width: 0; }
+.panel h2 { font-family: var(--font-display); font-size: 1.25rem; margin: 0 0 4px; }
+.hint { color: var(--muted); margin: 0 0 16px; }
+.example { font-size: 12px; color: var(--muted); border: 1px dashed var(--line); border-radius: 999px; padding: 2px 10px; }
+
+/* Horario */
+.tablewrap { overflow-x: auto; }
+table.sched { border-collapse: separate; border-spacing: 6px; width: 100%; min-width: 640px; }
+.sched th { font-weight: 600; font-size: 13px; color: var(--muted); text-align: left; padding: 2px 4px; }
+.sched th.today { color: var(--accent); }
+.sched th.hour { font-variant-numeric: tabular-nums; white-space: nowrap; width: 84px; }
+.sched td { padding: 0; }
+.cell {
+  width: 100%; min-height: 48px; border-radius: 8px; border: 1px dashed var(--line); background: transparent;
+  padding: 6px 8px; appearance: none; -webkit-appearance: none; cursor: pointer; color: var(--muted); font-size: 13px;
+}
+.cell.filled {
+  border: 1px solid transparent; border-left: 4px solid var(--c);
+  background: color-mix(in srgb, var(--c) 16%, var(--surface)); color: var(--ink); font-weight: 600;
+}
+.sched td.today .cell:not(.filled) { border-color: var(--accent); }
+
+/* Formularios */
+form.row { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; margin-bottom: 16px; }
+label { display: grid; gap: 4px; font-size: 13px; color: var(--muted); min-width: 0; }
+input, select {
+  background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; min-width: 0; color: var(--ink);
+}
+.btn {
+  background: var(--accent); color: var(--accent-ink); border: 0; border-radius: 8px; padding: 9px 16px; font-weight: 600; cursor: pointer;
+}
+.btn.ghost { background: transparent; color: var(--muted); border: 1px solid var(--line); font-weight: 500; padding: 5px 10px; }
+.btn.ghost:hover { color: var(--warn); border-color: var(--warn); }
+
+/* Listas */
+ul.list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.item {
+  display: flex; align-items: center; gap: 12px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px;
+  border-left: 4px solid var(--c, var(--line)); min-width: 0;
+}
+.item .main { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.item .main small { display: block; color: var(--muted); }
+.item.done .t { text-decoration: line-through; color: var(--muted); }
+.item input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--accent); flex: none; }
+.tag { font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: color-mix(in srgb, var(--c, var(--muted)) 18%, var(--surface)); white-space: nowrap; }
+.late { color: var(--warn); font-weight: 600; }
+.filters { display: flex; gap: 6px; margin-bottom: 14px; flex-wrap: wrap; }
+.chip { border: 1px solid var(--line); background: transparent; border-radius: 999px; padding: 4px 14px; cursor: pointer; color: var(--muted); }
+.chip[aria-pressed="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.empty { color: var(--muted); padding: 16px 0; }
+.swatches { display: flex; gap: 6px; }
+.swatches label { display: block; }
+.swatches input { position: absolute; opacity: 0; pointer-events: none; }
+.swatches span { display: block; width: 28px; height: 28px; border-radius: 50%; background: var(--c); border: 3px solid var(--surface); box-shadow: 0 0 0 1px var(--line); cursor: pointer; }
+.swatches input:checked + span { box-shadow: 0 0 0 2px var(--ink); }
+.swatches input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
+.acct { display: flex; align-items: center; gap: 10px; }
+.acct small { display: block; color: var(--muted); max-width: 34ch; }
+.avatar { width: 40px; height: 40px; border-radius: 50%; background: var(--accent); color: var(--accent-ink); display: grid; place-items: center; font-family: var(--font-display); font-weight: 800; flex: none; }
+[data-view] { display: none; }
+[data-view].on { display: block; }
+@media (prefers-reduced-motion: no-preference) { .cell, .btn, .chip { transition: background .15s, border-color .15s; } }
+[hidden] { display: none !important; }
+.auth { max-width: 400px; margin: 8vh auto 0; display: grid; gap: 16px; }
+.auth form { display: grid; gap: 12px; }
+.auth .btn { width: 100%; padding: 11px; }
+.err { color: var(--warn); min-height: 1.4em; margin: 0; font-size: 14px; }
+.switch { background: none; border: 0; color: var(--accent); cursor: pointer; font-weight: 600; padding: 0; }
+</style>
+</head>
+<body>
+
+<main class="auth" id="auth" hidden>
+  <div>
+    <h1 class="brand">ORGANI<span>TEACHER</span></h1>
+    <p class="date" >Tu horario, tus tareas y tus grupos en un solo sitio.</p>
+  </div>
+  <section class="panel">
+    <h2 id="authTitle">Entrar</h2>
+    <form id="authForm">
+      <label id="nameRow" hidden>Nombre<input id="aName" maxlength="40" autocomplete="name" placeholder="Esther"></label>
+      <label>Correo<input id="aEmail" type="email" required maxlength="120" autocomplete="email" placeholder="tu@correo.com"></label>
+      <label>Contraseña<input id="aPass" type="password" required minlength="8" maxlength="200" autocomplete="current-password" placeholder="Mínimo 8 caracteres"></label>
+      <p class="err" id="authErr" role="alert"></p>
+      <button class="btn" type="submit" id="authBtn">Entrar</button>
+    </form>
+    <p class="hint" style="margin:14px 0 0"><span id="authAsk">¿No tienes cuenta?</span> <button class="switch" type="button" id="authSwitch">Crear cuenta</button></p>
+  </section>
+</main>
+
+<div class="wrap" id="app" hidden>
+  <header>
+    <div>
+      <h1 class="brand">ORGANI<span>TEACHER</span></h1>
+      <p class="date" id="today"></p>
+    </div>
+    <div class="acct"><span class="avatar" id="avatar" aria-hidden="true">?</span><div><b id="hello">Hola</b><small id="acctStatus"></small></div><button class="btn ghost" id="logout" type="button">Salir</button></div>
+  </header>
+
+  <section class="summary" aria-label="Resumen de hoy">
+    <div class="stat"><b id="sClases">0</b><small>clases hoy</small></div>
+    <div class="stat"><b id="sPend">0</b><small>tareas pendientes</small></div>
+    <div class="stat" id="lateStat"><b id="sLate">0</b><small>tareas vencidas</small></div>
+    <div class="stat"><b id="sAlumnos">0</b><small>alumnos en total</small></div>
+  </section>
+
+  <nav aria-label="Secciones">
+    <a href="#horario" data-tab="horario">Horario</a>
+    <a href="#tareas" data-tab="tareas">Tareas</a>
+    <a href="#grupos" data-tab="grupos">Grupos</a>
+    <a href="#perfil" data-tab="perfil">Mi perfil</a>
+  </nav>
+
+  <section class="panel" data-view="horario">
+    <h2>Horario semanal</h2>
+    <p class="hint">Toca una casilla para asignar un grupo a esa hora. La columna de hoy está resaltada.</p>
+    <div class="tablewrap"><table class="sched" id="sched"></table></div>
+  </section>
+
+  <section class="panel" data-view="tareas">
+    <h2>Tareas</h2>
+    <p class="hint">Correcciones, exámenes, reuniones y todo lo que tienes pendiente.</p>
+    <form class="row" id="taskForm">
+      <label style="flex:2 1 220px">Tarea<input id="tTitle" required maxlength="80" placeholder="Corregir exámenes de fracciones"></label>
+      <label style="flex:1 1 140px">Grupo<select id="tGroup"></select></label>
+      <label style="flex:1 1 140px">Entrega<input id="tDue" type="date" required></label>
+      <button class="btn" type="submit">Añadir</button>
+    </form>
+    <div class="filters" id="filters">
+      <button class="chip" data-f="pend" aria-pressed="true">Pendientes</button>
+      <button class="chip" data-f="done" aria-pressed="false">Hechas</button>
+      <button class="chip" data-f="all" aria-pressed="false">Todas</button>
+    </div>
+    <ul class="list" id="taskList"></ul>
+  </section>
+
+  <section class="panel" data-view="grupos">
+    <h2>Grupos</h2>
+    <p class="hint">Crea un grupo por cada clase que impartes. Su color aparece en el horario y en las tareas.</p>
+    <form class="row" id="groupForm">
+      <label style="flex:2 1 160px">Grupo<input id="gName" required maxlength="30" placeholder="4.º B"></label>
+      <label style="flex:2 1 160px">Asignatura<input id="gSubject" required maxlength="30" placeholder="Matemáticas"></label>
+      <label style="flex:0 1 90px">Alumnos<input id="gStudents" type="number" min="0" max="99" value="25"></label>
+      <fieldset style="border:0;padding:0;margin:0;min-width:0">
+        <legend style="font-size:13px;color:var(--muted);padding:0;margin-bottom:4px">Color</legend>
+        <div class="swatches" id="swatches"></div>
+      </fieldset>
+      <button class="btn" type="submit">Crear grupo</button>
+    </form>
+    <ul class="list" id="groupList"></ul>
+  </section>
+
+  <section class="panel" data-view="perfil">
+    <h2>Mi perfil</h2>
+    <p class="hint" id="profHint">Tus datos se guardan en tu cuenta y solo los ves tú desde cualquier dispositivo.</p>
+    <form class="row" id="profForm">
+      <label style="flex:1 1 200px">Nombre que se muestra<input id="pName" maxlength="40" placeholder="Esther"></label>
+      <label style="flex:1 1 200px">Centro educativo<input id="pSchool" maxlength="60" placeholder="CEIP Miguel Hernández"></label>
+      <button class="btn" type="submit">Guardar perfil</button>
+    </form>
+    <p class="hint" id="profMsg" role="status"></p>
+  </section>
+</div>
+
+<script>
+(function () {
+  var DAYS = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes"];
+  var HOURS = ["08:00", "09:00", "10:00", "11:00", "12:30", "13:30"];
+  var KEY = "organiteacher-v1";
+
+  function iso(d) { return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); }
+  function addDays(n) { var d = new Date(); d.setDate(d.getDate() + n); return iso(d); }
+  function uid() { return Math.random().toString(36).slice(2, 9); }
+  function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+
+  function sample() {
+    var g = [
+      { id: "a1", name: "4.º A", subject: "Matemáticas", students: 26, color: 1 },
+      { id: "a2", name: "4.º B", subject: "Matemáticas", students: 24, color: 2 },
+      { id: "a3", name: "5.º A", subject: "Ciencias", students: 27, color: 4 },
+      { id: "a4", name: "6.º C", subject: "Tutoría", students: 22, color: 3 }
+    ];
+    var s = { "0-0": "a1", "0-1": "a2", "0-3": "a3", "1-0": "a3", "1-2": "a1", "1-4": "a4",
+              "2-1": "a2", "2-2": "a3", "3-0": "a1", "3-3": "a2", "4-1": "a3", "4-2": "a4" };
+    var t = [
+      { id: "t1", title: "Corregir examen de fracciones", groupId: "a1", due: addDays(-1), done: false },
+      { id: "t2", title: "Preparar práctica de laboratorio", groupId: "a3", due: addDays(2), done: false },
+      { id: "t3", title: "Reunión con familias", groupId: "a4", due: addDays(5), done: false },
+      { id: "t4", title: "Subir notas del trimestre", groupId: "a2", due: addDays(-3), done: true }
+    ];
+    return { groups: g, schedule: s, tasks: t, example: true };
+  }
+
+  var state = sample();
+  function save() { state.example = false; cloudSave(); }
+  function group(id) { return state.groups.filter(function (g) { return g.id === id; })[0]; }
+  function colorVar(g) { return "var(--g" + (g ? g.color : 1) + ")"; }
+
+  var $ = function (id) { return document.getElementById(id); };
+  var filter = "pend";
+  var newColor = 1;
+
+  var now = new Date();
+  $("today").textContent = now.toLocaleDateString("es-ES", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+  var todayIdx = now.getDay() - 1; // 0..4 entre semana, -1 domingo, 5 sábado
+
+  function renderSummary() {
+    var today = iso(now);
+    var clases = 0;
+    HOURS.forEach(function (h, p) { if (state.schedule[todayIdx + "-" + p]) clases++; });
+    var pend = state.tasks.filter(function (t) { return !t.done; });
+    var late = pend.filter(function (t) { return t.due < today; });
+    $("sClases").textContent = todayIdx >= 0 && todayIdx < 5 ? clases : 0;
+    $("sPend").textContent = pend.length;
+    $("sLate").textContent = late.length;
+    $("lateStat").className = "stat" + (late.length ? " alert" : "");
+    $("sAlumnos").textContent = state.groups.reduce(function (n, g) { return n + (+g.students || 0); }, 0);
+  }
+
+  function renderSched() {
+    var h = "<thead><tr><th></th>";
+    DAYS.forEach(function (d, i) { h += '<th scope="col" class="' + (i === todayIdx ? "today" : "") + '">' + d + (i === todayIdx ? " · hoy" : "") + "</th>"; });
+    h += "</tr></thead><tbody>";
+    HOURS.forEach(function (hr, p) {
+      h += '<tr><th scope="row" class="hour">' + hr + "</th>";
+      DAYS.forEach(function (d, i) {
+        var g = group(state.schedule[i + "-" + p]);
+        var opts = '<option value="">—</option>' + state.groups.map(function (x) {
+          return '<option value="' + x.id + '"' + (g && g.id === x.id ? " selected" : "") + ">" + esc(x.name) + " · " + esc(x.subject) + "</option>";
+        }).join("");
+        h += '<td class="' + (i === todayIdx ? "today" : "") + '"><select class="cell' + (g ? " filled" : "") + '"' +
+          (g ? ' style="--c:' + colorVar(g) + '"' : "") + ' data-slot="' + i + "-" + p + '" aria-label="' + d + " " + hr + '">' + opts + "</select></td>";
+      });
+      h += "</tr>";
+    });
+    $("sched").innerHTML = h + "</tbody>";
+  }
+
+  function renderTasks() {
+    var today = iso(now);
+    var list = state.tasks.filter(function (t) { return filter === "all" || (filter === "done") === t.done; })
+      .sort(function (a, b) { return a.due < b.due ? -1 : 1; });
+    if (!list.length) { $("taskList").innerHTML = '<li class="empty">No hay tareas en esta vista.</li>'; return; }
+    $("taskList").innerHTML = list.map(function (t) {
+      var g = group(t.groupId);
+      var late = !t.done && t.due < today;
+      var d = new Date(t.due + "T00:00:00").toLocaleDateString("es-ES", { day: "numeric", month: "short" });
+      return '<li class="item' + (t.done ? " done" : "") + '"' + (g ? ' style="--c:' + colorVar(g) + '"' : "") + ">" +
+        '<input type="checkbox" data-done="' + t.id + '"' + (t.done ? " checked" : "") + ' aria-label="Marcar como hecha">' +
+        '<div class="main"><span class="t">' + esc(t.title) + "</span><small>" +
+        (late ? '<span class="late">Vencida · ' + d + "</span>" : "Entrega " + d) + "</small></div>" +
+        (g ? '<span class="tag">' + esc(g.name) + "</span>" : "") +
+        '<button class="btn ghost" data-deltask="' + t.id + '" aria-label="Eliminar tarea">Borrar</button></li>';
+    }).join("");
+  }
+
+  function renderGroups() {
+    $("groupList").innerHTML = state.groups.length ? state.groups.map(function (g) {
+      return '<li class="item" style="--c:' + colorVar(g) + '"><div class="main"><b>' + esc(g.name) + "</b> · " + esc(g.subject) +
+        "<small>" + (+g.students || 0) + " alumnos</small></div>" +
+        '<button class="btn ghost" data-delgroup="' + g.id + '" aria-label="Eliminar grupo ' + esc(g.name) + '">Borrar</button></li>';
+    }).join("") : '<li class="empty">Crea tu primer grupo para llenar el horario.</li>';
+    $("tGroup").innerHTML = state.groups.map(function (g) { return '<option value="' + g.id + '">' + esc(g.name) + " · " + esc(g.subject) + "</option>"; }).join("");
+    $("swatches").innerHTML = [1, 2, 3, 4, 5, 6].map(function (n) {
+      return '<label><input type="radio" name="gc" value="' + n + '"' + (n === newColor ? " checked" : "") + ' aria-label="Color ' + n + '"><span style="--c:var(--g' + n + ')"></span></label>';
+    }).join("");
+  }
+
+  function renderAll() { renderSummary(); renderSched(); renderTasks(); renderGroups(); }
+
+  function showTab() {
+    var tab = location.hash.replace("#", "");
+    if (["horario", "tareas", "grupos", "perfil"].indexOf(tab) < 0) tab = "horario";
+    document.querySelectorAll("[data-view]").forEach(function (s) { s.classList.toggle("on", s.getAttribute("data-view") === tab); });
+    document.querySelectorAll("[data-tab]").forEach(function (a) {
+      if (a.getAttribute("data-tab") === tab) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
+    });
+  }
+  window.addEventListener("hashchange", showTab);
+
+  document.addEventListener("change", function (e) {
+    var t = e.target;
+    if (t.dataset.slot) {
+      if (t.value) state.schedule[t.dataset.slot] = t.value; else delete state.schedule[t.dataset.slot];
+      save(); renderSched(); renderSummary();
+    } else if (t.dataset.done) {
+      state.tasks.forEach(function (x) { if (x.id === t.dataset.done) x.done = t.checked; });
+      save(); renderTasks(); renderSummary();
+    } else if (t.name === "gc") { newColor = +t.value; }
+  });
+
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest("button");
+    if (!b) return;
+    if (b.dataset.f) {
+      filter = b.dataset.f;
+      document.querySelectorAll("#filters .chip").forEach(function (c) { c.setAttribute("aria-pressed", c === b ? "true" : "false"); });
+      renderTasks();
+    } else if (b.dataset.deltask) {
+      state.tasks = state.tasks.filter(function (t) { return t.id !== b.dataset.deltask; });
+      save(); renderTasks(); renderSummary();
+    } else if (b.dataset.delgroup) {
+      var id = b.dataset.delgroup;
+      state.groups = state.groups.filter(function (g) { return g.id !== id; });
+      Object.keys(state.schedule).forEach(function (k) { if (state.schedule[k] === id) delete state.schedule[k]; });
+      state.tasks.forEach(function (t) { if (t.groupId === id) t.groupId = ""; });
+      save(); renderAll();
+    }
+  });
+
+  $("taskForm").addEventListener("submit", function (e) {
+    e.preventDefault();
+    state.tasks.push({ id: uid(), title: $("tTitle").value.trim(), groupId: $("tGroup").value, due: $("tDue").value, done: false });
+    $("tTitle").value = "";
+    save(); renderTasks(); renderSummary();
+  });
+
+  $("groupForm").addEventListener("submit", function (e) {
+    e.preventDefault();
+    state.groups.push({ id: uid(), name: $("gName").value.trim(), subject: $("gSubject").value.trim(), students: +$("gStudents").value || 0, color: newColor });
+    $("gName").value = ""; $("gSubject").value = "";
+    save(); renderAll();
+  });
+
+  var saveTimer = null, loggedIn = false, accountName = "";
+  function setStatus(m) { $("acctStatus").textContent = m; }
+  function api(method, url, body) {
+    return fetch(url, { method: method, credentials: "same-origin",
+      headers: body ? { "Content-Type": "application/json" } : {}, body: body ? JSON.stringify(body) : undefined })
+      .then(function (r) {
+        return r.json().catch(function () { return {}; }).then(function (j) {
+          if (!r.ok) { var e = new Error(j.error || "Error"); e.status = r.status; throw e; }
+          return j;
+        });
+      });
+  }
+  function cloudSave() {
+    if (!loggedIn) return;
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(function () {
+      api("PUT", "/api/data", state).then(function () { setStatus("Guardado"); })
+        .catch(function () { setStatus("No se pudo guardar. Revisa tu conexión."); });
+    }, 600);
+  }
+  function showProfile() {
+    var p = state.profile || {};
+    var name = p.display || accountName || "";
+    $("hello").textContent = name ? "Hola, " + name : "Hola";
+    $("avatar").textContent = (name || "?").charAt(0).toUpperCase();
+    $("pName").value = p.display || accountName || "";
+    $("pSchool").value = p.school || "";
+  }
+  $("profForm").addEventListener("submit", function (e) {
+    e.preventDefault();
+    state.profile = { display: $("pName").value.trim(), school: $("pSchool").value.trim() };
+    save(); showProfile();
+    $("profMsg").textContent = "Perfil guardado.";
+  });
+  function enter(user) {
+    return api("GET", "/api/data").then(function (r) {
+      loggedIn = true; accountName = user.name;
+      var fresh = !(r.data && r.data.groups);
+      state = fresh ? sample() : r.data;
+      $("auth").hidden = true; $("app").hidden = false;
+      showProfile(); renderAll(); showTab(); setStatus(user.email);
+      if (fresh) cloudSave();
+    });
+  }
+  function showAuth() { loggedIn = false; $("app").hidden = true; $("auth").hidden = false; }
+
+  var registering = false;
+  function setMode(reg) {
+    registering = reg;
+    $("authTitle").textContent = reg ? "Crear cuenta" : "Entrar";
+    $("authBtn").textContent = reg ? "Crear cuenta" : "Entrar";
+    $("authAsk").textContent = reg ? "¿Ya tienes cuenta?" : "¿No tienes cuenta?";
+    $("authSwitch").textContent = reg ? "Entrar" : "Crear cuenta";
+    $("nameRow").hidden = !reg;
+    $("aName").required = reg;
+    $("aPass").autocomplete = reg ? "new-password" : "current-password";
+    $("authErr").textContent = "";
+  }
+  $("authSwitch").addEventListener("click", function () { setMode(!registering); });
+  $("authForm").addEventListener("submit", function (e) {
+    e.preventDefault();
+    $("authErr").textContent = "";
+    var body = { email: $("aEmail").value, password: $("aPass").value };
+    if (registering) body.name = $("aName").value;
+    $("authBtn").disabled = true;
+    api("POST", registering ? "/api/register" : "/api/login", body)
+      .then(function (r) { $("aPass").value = ""; return enter(r.user); })
+      .catch(function (err) { $("authErr").textContent = err.message || "No se pudo conectar."; })
+      .then(function () { $("authBtn").disabled = false; });
+  });
+  $("logout").addEventListener("click", function () {
+    api("POST", "/api/logout", {}).catch(function () {}).then(function () { state = sample(); showAuth(); });
+  });
+  api("GET", "/api/me").then(function (r) { return enter(r.user); }).catch(showAuth);
+
+  $("tDue").value = addDays(7);
+  renderAll();
+  showTab();
+})();
+</script>
+</body>
+</html>
